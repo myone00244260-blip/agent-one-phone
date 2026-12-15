@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5f57">
+<title>Agent ONE</title>
+<style>
+/* 휴대폰 화면 — 지시 넣기 · 진행 보기 · 결과 보기. 글(제목 · 지시 · 결과)은 이 휴대폰에서만 풀린다(바깥 서버에는 잠긴 덩어리만). */
+:root{--bg:#f6f4ef;--card:#fff;--fg:#1d2321;--muted:#66706c;--line:#dfdbd2;--brand:#0f5f57;--brand-fg:#fff;--ok:#1d6b3a;--warn:#8a5a00;--bad:#a12a2a;--chip:#ecf3f1}
+@media (prefers-color-scheme: dark){:root{--bg:#141817;--card:#1d2321;--fg:#e9ece9;--muted:#9aa5a0;--line:#313937;--brand:#3aa99b;--brand-fg:#06201d;--ok:#7fd29a;--warn:#e3b35a;--bad:#f08a8a;--chip:#22302d}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;-webkit-text-size-adjust:100%}
+body{max-width:640px;margin:0 auto;padding:0 0 calc(env(safe-area-inset-bottom) + 12px)}
+.hp-top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.hp-top h1{font-size:18px;margin:0;flex:1;letter-spacing:-.2px}
+.hp-dot{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.hp-dot i{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block}
+.hp-dot.on i{background:var(--ok)}
+.hp-wrap{padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.hp-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.hp-card h2{font-size:16px;margin:0 0 6px}
+.hp-muted{color:var(--muted);font-size:14px}
+.hp-btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:11px;padding:11px 14px;font:inherit;font-weight:600;min-height:44px}
+.hp-btn.pri{background:var(--brand);border-color:var(--brand);color:var(--brand-fg)}
+.hp-btn:disabled{opacity:.5}
+.hp-in{width:100%;border:1px solid var(--line);border-radius:11px;padding:11px 12px;font:inherit;background:var(--bg);color:var(--fg)}
+textarea.hp-in{min-height:84px;resize:vertical}
+.hp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hp-chip{border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:14px;background:var(--card);color:var(--fg);min-height:36px}
+.hp-chip[aria-pressed="true"]{background:var(--chip);border-color:var(--brand);color:var(--brand);font-weight:600}
+.hp-sas{font:700 34px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;text-align:center;padding:10px 0;color:var(--brand)}
+.hp-sum{display:flex;gap:8px}
+.hp-sum div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.hp-sum b{display:block;font-size:20px}
+.hp-sum span{font-size:12.5px;color:var(--muted)}
+.hp-list{display:flex;flex-direction:column;gap:8px}
+.hp-item{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;color:var(--fg)}
+.hp-item .t{font-weight:600;overflow-wrap:anywhere}
+.hp-item .m{font-size:13px;color:var(--muted);margin-top:2px}
+.hp-st{display:inline-block;font-size:12.5px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);margin-right:6px}
+.hp-st.run{color:var(--brand);border-color:var(--brand)}.hp-st.ok{color:var(--ok);border-color:var(--ok)}.hp-st.bad{color:var(--bad);border-color:var(--bad)}.hp-st.wait{color:var(--warn);border-color:var(--warn)}
+.hp-body h3{font-size:16px;margin:14px 0 4px}.hp-body h4{font-size:15px;margin:12px 0 4px}.hp-body p{margin:6px 0;overflow-wrap:anywhere}.hp-body ul{margin:4px 0;padding-left:20px}
+.hp-body pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);border-radius:8px;padding:8px;margin:6px 0}
+.hp-note{font-size:13.5px;border-radius:10px;padding:8px 10px;background:var(--chip)}
+.hp-note.warn{color:var(--warn)}
+.hp-toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);background:var(--fg);color:var(--bg);border-radius:12px;padding:11px 14px;font-size:14.5px;z-index:9}
+[hidden]{display:none!important}
+</style>
+<body>
+<header class="hp-top"><h1>Agent ONE</h1><span class="hp-dot" id="hp-pc"><i></i><span>PC</span></span></header>
+<main class="hp-wrap" id="hp-main"></main>
+<div class="hp-toast" id="hp-toast" hidden role="status"></div>
+<script>
+"use strict";
+/* ── 가운데 서버에 붙는 길(이 묶음만 서버를 안다). 주소가 비어 있으면 지은 대기열(같은 자리), 있으면 Supabase ── */
+const SERVER={"url": "https://hukttycbrruffsteldik.supabase.co", "key": "sb_publishable_-600EJRKwj8VEDpmUDhwCQ_LV-Yxwgn"};      /* 도구\휴대폰판.py 가 채운다(주소와 공개 열쇠 — 둘 다 비밀이 아니다) */
+const NO={id:"번호가 맞지 않아요",shape:"꼴이 맞지 않아요",turn:"차례가 아니에요",path:"없는 길"};
+const API={
+ sb:!!SERVER.url,
+ ses(){try{return JSON.parse(localStorage.getItem("a1-로그인")||"null")}catch(e){return null}},
+ tok(){return this.sb?((this.ses()||{}).r||""):(localStorage.getItem("a1-표")||"")},
+ out(){localStorage.removeItem("a1-로그인");localStorage.removeItem("a1-표")},
+ async raw(path,body,bearer){const h={"Content-Type":"application/json","apikey":SERVER.key};if(bearer)h["Authorization"]="Bearer "+bearer;
+  const r=await fetch(SERVER.url+path,{method:"POST",cache:"no-store",headers:h,body:JSON.stringify(body)});let d={};try{d=await r.json()}catch(e){}return [r,d]},
+ keep(d){if(!d||!d.access_token||!d.refresh_token)throw new Error("login");localStorage.setItem("a1-로그인",JSON.stringify({a:d.access_token,r:d.refresh_token,e:Date.now()/1000+(d.expires_in||3600)}));return d.access_token},
+ access(force){const s=this.ses();if(!s||!s.r)return Promise.reject(new Error("login"));if(!force&&s.a&&s.e-Date.now()/1000>60)return Promise.resolve(s.a);
+  if(!this._rf)this._rf=(async()=>{const [r,d]=await this.raw("/auth/v1/token?grant_type=refresh_token",{refresh_token:s.r});if(r.status===400){this.out();throw new Error("login")}if(!r.ok)throw new Error("서버 "+r.status);return this.keep(d)})().finally(()=>{this._rf=null});
+  return this._rf},
+ async rpc(fn,args){for(const again of [false,true]){const a=await this.access(again);const [r,d]=await this.raw("/rest/v1/rpc/"+fn,args,a);if(r.status===401){if(again)throw new Error("login");continue}
+   if(!r.ok)throw new Error("서버 "+r.status);if(d&&d.no)throw new Error(NO[d.no]||"오류");return d}},
+ async signin(mail,pw){const [r,d]=await this.raw("/auth/v1/token?grant_type=password",{email:mail,password:pw});if(!r.ok)throw new Error(r.status===429?"조금 뒤에 다시 해 주세요":"메일이나 비밀번호가 맞지 않아요");this.keep(d)},
+ async call(path,body){const r=await fetch(path,{method:body?"POST":"GET",cache:"no-store",headers:Object.assign({"X-A1-Key":this.tok()},body?{"Content-Type":"application/json"}:{}),body:body?JSON.stringify(body):undefined});
+  if(r.status===401)throw new Error("login");const d=await r.json();if(!r.ok)throw new Error(d["막힘"]||"오류");return d},
+ phone(dev){return this.sb?this.rpc("a1_phone_get",{p_device:dev}):this.call("/q/phone?device="+encodeURIComponent(dev))},
+ inbox(d){return this.sb?this.rpc("a1_phone_post",{what:"inbox",d}):this.call("/q/inbox",d)},
+ pair(d){return this.sb?this.rpc("a1_phone_post",{what:"pair",d}):this.call("/q/pair",d)},
+ reveal(d){return this.sb?this.rpc("a1_phone_post",{what:"reveal",d}):this.call("/q/pair/reveal",d)},
+ pairGet(id){return this.sb?this.rpc("a1_pair_get",{p_id:id}):this.call("/q/pair?id="+encodeURIComponent(id))}
+};
+/* ── 잠그고 풀기(PC의 연결기\건네기.py 와 같은 꼴) ── */
+const VER=1, TE=new TextEncoder(), TD=new TextDecoder();
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unb64=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");const b=atob(s+"=".repeat((4-s.length%4)%4));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const b64big=u=>{let s="";const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const aad=(dev,kind,ref)=>TE.encode(`a1|${VER}|*|${dev}|${kind}|${ref}`);
+const cat=(...a)=>{const n=a.reduce((s,x)=>s+x.length,0);const u=new Uint8Array(n);let o=0;for(const x of a){u.set(x,o);o+=x.length}return u};
+async function lock(key,dev,kind,ref,obj){const nonce=crypto.getRandomValues(new Uint8Array(12));
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:nonce,additionalData:aad(dev,kind,ref)},key,TE.encode(JSON.stringify({"때":Date.now()/1000,"것":obj}))));
+ return b64big(cat(new Uint8Array([65,49,VER]),nonce,ct))}
+async function unlock(key,dev,kind,ref,text){const raw=unb64(text);if(raw.length<31||raw[0]!==65||raw[1]!==49||raw[2]!==VER)throw new Error("꼴");
+ const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:raw.subarray(3,15),additionalData:aad(dev,kind,ref)},key,raw.subarray(15));return JSON.parse(TD.decode(pt))["것"]}
+const sha=async u=>new Uint8Array(await crypto.subtle.digest("SHA-256",u));
+const rid=()=>b64(crypto.getRandomValues(new Uint8Array(12))).replace(/[-_]/g,"a");
+/* ── 이 휴대폰에만 두는 것: 열쇠(꺼낼 수 없는 꼴) · 기기 번호 ── */
+function idb(){return new Promise((ok,no)=>{const r=indexedDB.open("a1-휴대폰",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function kv(k,v){const db=await idb();return new Promise((ok,no)=>{const t=db.transaction("kv",v===undefined?"readonly":"readwrite");const s=t.objectStore("kv");
+ const q=v===undefined?s.get(k):(v===null?s.delete(k):s.put(v,k));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+/* ── 화면 ── */
+const $=s=>document.querySelector(s);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const S={me:null,data:null,titles:{},open:null,body:null,sent:JSON.parse(localStorage.getItem("a1-보낸")||"[]"),src:{web:false,file:false,msg:false},pair:null,draft:""};
+function toast(t){const b=$("#hp-toast");b.textContent=t;b.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>b.hidden=true,Math.max(3500,t.length*130))}
+const STEP={"끝":"ok","실패":"bad","대기":"wait","도는중":"run","물음":"wait"};
+const hm=t=>{if(!t)return"";const d=new Date(t*1000);const z=n=>String(n).padStart(2,"0");return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
+function mdTo(box,text){      /* 결과 글을 글자로만 그린다(꾸밈 표시는 지우고, 태그로 풀지 않는다) */
+ let ul=null;const plain=s=>s.replace(/\*\*(.+?)\*\*/g,"$1").replace(/`([^`]+)`/g,"$1");
+ for(const line of String(text||"").split("\n")){const l=line.trimEnd();
+  if(/^\s*[-*] /.test(l)){if(!ul){ul=el("ul");box.appendChild(ul)}ul.appendChild(el("li","",plain(l.replace(/^\s*[-*] /,""))));continue}
+  ul=null;if(!l.trim())continue;
+  if(/^#{1,2} /.test(l))box.appendChild(el("h3","",plain(l.replace(/^#+ /,""))));
+  else if(/^#{3,} /.test(l))box.appendChild(el("h4","",plain(l.replace(/^#+ /,""))));
+  else if(/^\|/.test(l)){if(/^\|[\s:|-]+\|?$/.test(l))continue;box.appendChild(el("pre","",l.replace(/^\||\|$/g,"").split("|").map(x=>plain(x.trim())).join("  ·  ")))}
+  else box.appendChild(el("p","",plain(l)))}
+}
+function loginView(){const m=$("#hp-main");m.replaceChildren();const c=el("div","hp-card");
+ if(API.sb){c.appendChild(el("h2","","로그인"));const busy=(b,f)=>async()=>{b.disabled=true;try{await f()}catch(e){toast(e.message==="login"?"들어가지 못했어요":e.message)}b.disabled=false};
+  c.appendChild(el("p","hp-muted","PC에서 로그인한 것과 같은 메일과 비밀번호를 넣어 주세요. 비밀번호는 들어갈 때 한 번만 쓰이고 이 휴대폰에 적어 두지 않아요."));
+  const i=el("input","hp-in");i.type="email";i.autocomplete="username";i.placeholder="메일 주소";i.id="hp-mail";
+  const p=el("input","hp-in");p.type="password";p.autocomplete="current-password";p.placeholder="비밀번호";p.id="hp-pw";p.style.marginTop="8px";
+  const b=el("button","hp-btn pri","들어가기");b.style.marginTop="10px";
+  b.onclick=busy(b,async()=>{const v=i.value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))throw new Error("메일 주소를 다시 봐 주세요");if(!p.value)throw new Error("비밀번호를 넣어 주세요");const w=p.value;p.value="";await API.signin(v,w);start()});
+  c.append(i,p,b);m.appendChild(c);return}
+ c.append(el("h2","","로그인"),el("p","hp-muted","지금은 시험용 화면이에요. 받은 표를 넣어 주세요."));
+ const i=el("input","hp-in");i.type="password";i.autocomplete="off";i.placeholder="표";const b=el("button","hp-btn pri","들어가기");b.style.marginTop="10px";
+ b.onclick=()=>{localStorage.setItem("a1-표",i.value.trim());start()};c.append(i,b);m.appendChild(c)}
+function pairView(){const m=$("#hp-main");m.replaceChildren();const c=el("div","hp-card");c.appendChild(el("h2","","이 휴대폰 잇기"));
+ if(!S.pair){c.appendChild(el("p","hp-muted","① PC의 Agent ONE에서 관리 › 휴대폰 › [휴대폰 잇기]를 누르세요. ② 그다음 아래 단추를 누르세요. 두 화면에 같은 여섯 자리 번호가 보이면 PC에서 [번호가 같아요]를 눌러요."));
+  const n=el("input","hp-in");n.placeholder="이 기기의 이름 (예: 내 휴대폰)";n.maxLength=20;const b=el("button","hp-btn pri","이 휴대폰 잇기");b.style.marginTop="10px";
+  b.onclick=()=>doPair(n.value.trim()).catch(e=>{S.pair=null;toast(e.message==="login"?"로그인이 필요해요":"잇지 못했어요 — "+e.message);pairView()});c.append(n,b)}
+ else if(!S.pair.sas){c.appendChild(el("p","hp-muted","PC가 받기를 기다리고 있어요… PC에서 [휴대폰 잇기]를 눌렀는지 보세요."));const x=el("button","hp-btn","그만두기");x.onclick=()=>{S.pair=null;pairView()};c.appendChild(x)}
+ else{c.appendChild(el("p","hp-muted","PC 화면의 번호가 아래와 같은지 보세요. 같으면 PC에서 [번호가 같아요]를 누르세요. 다르면 누르지 말고 그만두세요."));c.appendChild(el("div","hp-sas",S.pair.sas));
+  const x=el("button","hp-btn","그만두기");x.onclick=()=>{S.pair=null;pairView()};c.appendChild(x)}
+ m.appendChild(c);m.appendChild(el("p","hp-muted","잇고 나면 지시와 결과는 이 휴대폰과 PC에서만 풀려요. 가운데 서버에는 잠긴 덩어리만 놓여요."))}
+async function doPair(name){
+ const kp=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
+ const P=new Uint8Array(await crypto.subtle.exportKey("raw",kp.publicKey)),r=crypto.getRandomValues(new Uint8Array(16)),id=rid();
+ S.pair={id};pairView();
+ await API.pair({id,C:b64(await sha(cat(P,r))),name});
+ const wait=async(pick,secs)=>{const t=Date.now();while(S.pair&&S.pair.id===id&&Date.now()-t<secs*1000){const row=await API.pairGet(id);if(row.stop)throw new Error("PC에서 그만뒀어요");if(pick(row))return row;await new Promise(z=>setTimeout(z,1500))}throw new Error(S.pair&&S.pair.id===id?"시간이 지났어요":"그만둠")};
+ const row=await wait(x=>x.Q,600);const Q=unb64(row.Q);
+ const pub=await crypto.subtle.importKey("raw",Q,{name:"ECDH",namedCurve:"P-256"},false,[]);
+ const shared=await crypto.subtle.deriveBits({name:"ECDH",public:pub},kp.privateKey,256);
+ const hk=await crypto.subtle.importKey("raw",shared,"HKDF",false,["deriveKey"]);
+ const key=await crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:await sha(cat(P,Q)),info:TE.encode("a1-pair-v1")},hk,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ const h=await sha(cat(TE.encode("a1-sas-v1"),P,Q));const sas=String((((h[0]<<24)|(h[1]<<16)|(h[2]<<8)|h[3])>>>0)%1000000).padStart(6,"0");
+ await API.reveal({id,P:b64(P),r:b64(r)});S.pair={id,sas};pairView();
+ const fin=await wait(x=>x.ok&&x.device,600);
+ const ok=await unlock(key,fin.device,"짝",id,fin.ok);if(!ok||ok.ok!==true)throw new Error("확인이 맞지 않아요");
+ await kv("기기",{device:fin.device,key});S.pair=null;toast("이었어요");start()}
+function listView(){const m=$("#hp-main");const d=S.data||{rows:[]};
+ if(!$("#hp-text")){      /* 지시 칸은 한 번만 그린다 — 새 소식이 와도 치던 글 · 누르려던 단추가 흔들리지 않게 */
+  m.replaceChildren();const sum0=el("div","hp-sum");sum0.id="hp-sum";m.appendChild(sum0);
+  const c=el("div","hp-card");c.appendChild(el("h2","","무엇을 할까요?"));const ta=el("textarea","hp-in");ta.id="hp-text";ta.placeholder="예: 지난달 현황을 보고서로 정리해 줘 · ‘월간 현황 보고 틀로’";ta.value=S.draft;ta.oninput=()=>S.draft=ta.value;c.appendChild(ta);
+  const row=el("div","hp-row");row.style.marginTop="8px";for(const [k,t] of [["web","인터넷"],["file","내부 파일"],["msg","메신저"]]){const b=el("button","hp-chip",t);b.type="button";b.setAttribute("aria-pressed",String(S.src[k]));b.onclick=()=>{S.src[k]=!S.src[k];b.setAttribute("aria-pressed",String(S.src[k]))};row.appendChild(b)}
+  const sp=el("span");sp.style.flex="1";const send=el("button","hp-btn pri","보내기");send.onclick=()=>sendOrder(send);row.append(sp,send);c.appendChild(row);
+  c.appendChild(el("p","hp-muted","일은 PC가 해요. PC가 꺼져 있으면 켜질 때 이어서 해요. 내부 파일 · 메신저는 PC에서 허락을 켠 것만 읽어요."));m.appendChild(c);
+  const list0=el("div","hp-list");list0.id="hp-list";m.appendChild(list0);
+  const out=el("button","hp-btn","이 휴대폰 끊기");out.onclick=async()=>{if(!out.dataset.sure){out.dataset.sure="1";out.textContent="한 번 더 누르면 이 휴대폰의 열쇠를 지워요";toast("다시 쓰려면 PC에서 새로 이어야 해요. PC의 관리 › 휴대폰에서도 이 기기를 끊어 주세요.");clearTimeout(out._t);out._t=setTimeout(()=>{delete out.dataset.sure;out.textContent="이 휴대폰 끊기"},5000);return}clearTimeout(out._t);await kv("기기",null);S.me=null;S.sig="";start()};m.appendChild(out)}
+ const run=d.rows.filter(r=>r.status==="도는중"||r.status==="대기").length,today=new Date().toDateString();
+ const fin=d.rows.filter(r=>r.status==="끝"&&new Date(r.finished*1000).toDateString()===today).length;
+ const sum=$("#hp-sum");sum.replaceChildren();for(const [n,t] of [[run,"하는 중 · 기다림"],[fin,"오늘 끝난 것"],[S.sent.length,"PC가 받기 전"]]){const b=el("div");b.append(el("b","",String(n)),el("span","",t));sum.appendChild(b)}
+ const list=$("#hp-list");list.replaceChildren();
+ for(const s of S.sent){const b=el("div","hp-item");b.append(el("div","t",s.text.slice(0,80)),el("div","m","PC가 받기를 기다려요 · "+hm(s.at)));list.appendChild(b)}
+ for(const r of d.rows){const b=el("button","hp-item");b.type="button";const cur=(r.steps.find(x=>x[1]==="하는중")||[])[0]||"";
+  b.appendChild(el("div","t",S.titles[r.id]?(S.titles[r.id]["제목"]||S.titles[r.id]["지시"]||r.id):"지시 "+r.id));const mm=el("div","m");mm.append(el("span","hp-st "+(STEP[r.status]||""),r.status==="도는중"?"하는 중":r.status),
+   document.createTextNode([r.kind,cur,hm(r.finished||r.created),r.from==="휴대폰"?"휴대폰에서":""].filter(Boolean).join(" · ")));b.appendChild(mm);b.onclick=()=>{S.open=r.id;S.body=null;render()};list.appendChild(b)}
+ if(!d.rows.length&&!S.sent.length)list.appendChild(el("p","hp-muted","아직 지시가 없어요. 위에 첫 지시를 적어 보세요."))}
+async function detailView(){const m=$("#hp-main");const r=(S.data.rows||[]).find(x=>x.id===S.open);if(!r){S.open=null;return listView()}
+ m.replaceChildren();const back=el("button","hp-btn","‹ 목록");back.onclick=()=>{S.open=null;render()};m.appendChild(back);
+ const c=el("div","hp-card");const t=S.titles[r.id]||{};c.appendChild(el("h2","",t["제목"]||"지시 "+r.id));
+ const mm=el("p","hp-muted");mm.append(el("span","hp-st "+(STEP[r.status]||""),r.status==="도는중"?"하는 중":r.status),document.createTextNode([r.kind,hm(r.created),r.company?"회사 자료 들어 있음":""].filter(Boolean).join(" · ")));c.appendChild(mm);
+ if(t["지시"])c.appendChild(el("p","hp-muted","지시: “"+t["지시"]+"”"));
+ if(r.status!=="끝"&&r.status!=="실패"){const ul=el("ul");for(const [n,s] of r.steps)ul.appendChild(el("li","",n+" — "+(s==="하는중"?"하는 중":s)));c.appendChild(ul)}
+ m.appendChild(c);
+ const blob=(S.data.blobs||[]).find(b=>b.kind==="결과"&&b.ref===r.id);
+ if(blob){let res=S.body;if(!res){try{res=S.body=await unlock(S.me.key,S.me.device,"결과",r.id,blob.data)}catch(e){m.appendChild(el("p","hp-note warn","이 결과는 이 휴대폰의 열쇠로 풀리지 않아요. PC에서 보세요."));return}}
+  if(res["오류"])m.appendChild(el("p","hp-note warn","끝내지 못했어요 — "+res["오류"]));
+  if(res["걸림"]||res["못함"])m.appendChild(el("p","hp-note warn",`검증: 걸린 곳 ${res["걸림"]||0} · 하지 못한 검사 ${res["못함"]||0} — 자세한 것은 PC의 검증 탭에서 보세요.`));
+  for(const p of res["둔곳"]||[])m.appendChild(el("p","hp-note",`저장소에 뒀어요: ‘${p["저장소"]}’ › ${p["폴더"]} › ${p["이름"]}`));
+  const body=el("div","hp-card hp-body");mdTo(body,res["글"]);if(res["잘림"])body.appendChild(el("p","hp-muted","(길어서 여기까지만 보여요 — 전체는 PC에서)"));m.appendChild(body)}
+ else if(r.status==="끝")m.appendChild(el("p","hp-muted","결과를 가져오는 중이에요…"))}
+async function sendOrder(btn){const text=S.draft.trim();if(!text){toast("지시를 적어 주세요");return}btn.disabled=true;
+ try{const id=rid();await API.inbox({id,device:S.me.device,data:await lock(S.me.key,S.me.device,"지시",id,{text,src:S.src})});
+  S.sent.unshift({id,text:text.slice(0,80),at:Date.now()/1000});localStorage.setItem("a1-보낸",JSON.stringify(S.sent.slice(0,20)));S.draft="";const ta=$("#hp-text");if(ta){ta.value="";ta.blur()}toast("보냈어요 — PC가 받으면 목록에 나타나요");await pull()}
+ catch(e){toast("보내지 못했어요 — "+e.message)}btn.disabled=false}
+async function pull(){if(!S.me)return;let d;try{d=await API.phone(S.me.device)}catch(e){if(e.message==="login"){S.me=null;return loginView()}return}
+ S.data=d;const pc=$("#hp-pc");const on=d.pc&&d.now-d.pc<90;pc.classList.toggle("on",!!on);pc.lastChild.textContent=on?"PC 켜짐":"PC 꺼짐";
+ for(const b of d.blobs)if(b.kind==="제목"){const sig=b.data.slice(-24);if(!S.titles[b.ref]||S.titles[b.ref]._s!==sig){try{const t=await unlock(S.me.key,S.me.device,"제목",b.ref,b.data);t._s=sig;S.titles[b.ref]=t}catch(e){}}}
+ const keep=[];for(const s of S.sent){const dn=d.done[s.id];if(!dn||(dn.order&&!d.rows.some(r=>r.id===dn.order)&&d.now-s.at<120)){keep.push(s);continue}      /* PC가 받았어도 목록에 나타날 때까지는 보여 둔다 */
+  if(!dn.order){const ans=d.blobs.find(b=>b.kind==="답"&&b.ref===s.id);let why=dn.why==="기기"?"PC가 이 휴대폰을 알지 못해요 — PC의 관리 › 휴대폰에서 다시 이어 주세요":String(dn.why).startsWith("못풂")?"PC가 이 지시를 풀지 못했어요 — 이 휴대폰을 끊고 다시 이어 주세요":"PC가 이 지시를 받지 않았어요";if(ans){try{why=(await unlock(S.me.key,S.me.device,"답",s.id,ans.data))["막힘"]||why}catch(e){}}toast(why)}}
+ if(keep.length!==S.sent.length){S.sent=keep;localStorage.setItem("a1-보낸",JSON.stringify(keep))}
+ if(S.open&&S.body)return;
+ const sig=JSON.stringify([d.rows,Object.keys(S.titles).sort().map(k=>S.titles[k]._s),S.sent,S.open,d.blobs.filter(b=>b.kind==="결과").map(b=>b.ref)]);
+ if(sig===S.sig)return;S.sig=sig;render()}      /* 달라진 것이 있을 때만 다시 그린다 */
+function render(){if(!S.me)return;if(S.open)detailView();else listView()}
+async function start(){if(!API.tok())return loginView();if(!(window.crypto&&crypto.subtle&&window.indexedDB)){$("#hp-main").replaceChildren(el("p","hp-note warn","이 브라우저에서는 잠그고 푸는 기능을 쓸 수 없어요(https 주소로 열어 주세요)."));return}
+ S.me=await kv("기기");if(!S.me)return pairView();S.data=S.data||{rows:[],blobs:[],done:{}};render();await pull()}
+setInterval(()=>{if(!document.hidden)pull()},5000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
+start();
+</script>
+</body>
+</html>
