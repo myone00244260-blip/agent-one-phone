@@ -155,7 +155,7 @@ function listView(){const m=$("#hp-main");const d=S.data||{rows:[]};
   const c=el("div","hp-card");c.appendChild(el("h2","","무엇을 할까요?"));const ta=el("textarea","hp-in");ta.id="hp-text";ta.placeholder="예: 지난달 현황을 보고서로 정리해 줘 · ‘월간 현황 보고 틀로’";ta.value=S.draft;ta.oninput=()=>S.draft=ta.value;c.appendChild(ta);
   const row=el("div","hp-row");row.style.marginTop="8px";for(const [k,t] of [["web","인터넷"],["file","내부 파일"],["msg","메신저"]]){const b=el("button","hp-chip",t);b.type="button";b.setAttribute("aria-pressed",String(S.src[k]));b.onclick=()=>{S.src[k]=!S.src[k];b.setAttribute("aria-pressed",String(S.src[k]))};row.appendChild(b)}
   const sp=el("span");sp.style.flex="1";const send=el("button","hp-btn pri","보내기");send.onclick=()=>sendOrder(send);row.append(sp,send);c.appendChild(row);
-  c.appendChild(el("p","hp-muted","일은 PC가 해요. PC가 꺼져 있으면 켜질 때 이어서 해요. 내부 파일 · 메신저는 PC에서 허락을 켠 것만 읽어요."));m.appendChild(c);
+  c.appendChild(el("p","hp-muted","자료는 알아서 골라 찾아요(인터넷 · 내부 파일 · 메신저) — 위 단추는 그곳만 보게 하고 싶을 때만 누르세요. 일은 PC가 해요. PC가 꺼져 있으면 켜질 때 이어서 해요. 내부 파일 · 메신저는 PC에서 허락을 켠 것만 읽어요."));m.appendChild(c);
   const list0=el("div","hp-list");list0.id="hp-list";m.appendChild(list0);
   const out=el("button","hp-btn","이 휴대폰 끊기");out.onclick=async()=>{if(!out.dataset.sure){out.dataset.sure="1";out.textContent="한 번 더 누르면 이 휴대폰의 열쇠를 지워요";toast("다시 쓰려면 PC에서 새로 이어야 해요. PC의 관리 › 휴대폰에서도 이 기기를 끊어 주세요.");clearTimeout(out._t);out._t=setTimeout(()=>{delete out.dataset.sure;out.textContent="이 휴대폰 끊기"},5000);return}clearTimeout(out._t);await kv("기기",null);S.me=null;S.sig="";start()};m.appendChild(out)}
  const run=d.rows.filter(r=>r.status==="도는중"||r.status==="대기").length,today=new Date().toDateString();
