@@ -43,6 +43,8 @@ textarea.hp-in{min-height:84px;resize:vertical}
 .hp-body pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);border-radius:8px;padding:8px;margin:6px 0}
 .hp-note{font-size:13.5px;border-radius:10px;padding:8px 10px;background:var(--chip)}
 .hp-note.warn{color:var(--warn)}
+.hp-item .hp-why{color:var(--warn)}
+#hp-pcnote .hp-note{margin:0 0 10px}
 .hp-toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);background:var(--fg);color:var(--bg);border-radius:12px;padding:11px 14px;font-size:14.5px;z-index:9}
 [hidden]{display:none!important}
 </style>
@@ -98,7 +100,7 @@ async function kv(k,v){const db=await idb();return new Promise((ok,no)=>{const t
 /* ── 화면 ── */
 const $=s=>document.querySelector(s);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
-const S={me:null,data:null,titles:{},open:null,body:null,sent:JSON.parse(localStorage.getItem("a1-보낸")||"[]"),src:{web:false,file:false,msg:false},pair:null,draft:""};
+const S={me:null,data:null,titles:{},open:null,body:null,sent:JSON.parse(localStorage.getItem("a1-보낸")||"[]"),src:{web:false,file:false,msg:false},pair:null,draft:"",pcNote:null};
 function toast(t){const b=$("#hp-toast");b.textContent=t;b.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>b.hidden=true,Math.max(3500,t.length*130))}
 const STEP={"끝":"ok","실패":"bad","대기":"wait","도는중":"run","물음":"wait"};
 const hm=t=>{if(!t)return"";const d=new Date(t*1000);const z=n=>String(n).padStart(2,"0");return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
@@ -149,7 +151,7 @@ async function doPair(name){
  await kv("기기",{device:fin.device,key});S.pair=null;toast("이었어요");start()}
 function listView(){const m=$("#hp-main");const d=S.data||{rows:[]};
  if(!$("#hp-text")){      /* 지시 칸은 한 번만 그린다 — 새 소식이 와도 치던 글 · 누르려던 단추가 흔들리지 않게 */
-  m.replaceChildren();const sum0=el("div","hp-sum");sum0.id="hp-sum";m.appendChild(sum0);
+  m.replaceChildren();const sum0=el("div","hp-sum");sum0.id="hp-sum";m.appendChild(sum0);const pn0=el("div");pn0.id="hp-pcnote";m.appendChild(pn0);
   const c=el("div","hp-card");c.appendChild(el("h2","","무엇을 할까요?"));const ta=el("textarea","hp-in");ta.id="hp-text";ta.placeholder="예: 지난달 현황을 보고서로 정리해 줘 · ‘월간 현황 보고 틀로’";ta.value=S.draft;ta.oninput=()=>S.draft=ta.value;c.appendChild(ta);
   const row=el("div","hp-row");row.style.marginTop="8px";for(const [k,t] of [["web","인터넷"],["file","내부 파일"],["msg","메신저"]]){const b=el("button","hp-chip",t);b.type="button";b.setAttribute("aria-pressed",String(S.src[k]));b.onclick=()=>{S.src[k]=!S.src[k];b.setAttribute("aria-pressed",String(S.src[k]))};row.appendChild(b)}
   const sp=el("span");sp.style.flex="1";const send=el("button","hp-btn pri","보내기");send.onclick=()=>sendOrder(send);row.append(sp,send);c.appendChild(row);
@@ -159,38 +161,46 @@ function listView(){const m=$("#hp-main");const d=S.data||{rows:[]};
  const run=d.rows.filter(r=>r.status==="도는중"||r.status==="대기").length,today=new Date().toDateString();
  const fin=d.rows.filter(r=>r.status==="끝"&&new Date(r.finished*1000).toDateString()===today).length;
  const sum=$("#hp-sum");sum.replaceChildren();for(const [n,t] of [[run,"하는 중 · 기다림"],[fin,"오늘 끝난 것"],[S.sent.length,"PC가 받기 전"]]){const b=el("div");b.append(el("b","",String(n)),el("span","",t));sum.appendChild(b)}
+ const pn=$("#hp-pcnote");pn.replaceChildren();if(S.pcNote&&S.pcNote["글"])pn.appendChild(el("p","hp-note warn",S.pcNote["글"]));      /* PC가 미리 알리는 말(예: PC의 Claude 로그인이 끝남 · 곧 끝남) */
  const list=$("#hp-list");list.replaceChildren();
  for(const s of S.sent){const b=el("div","hp-item");b.append(el("div","t",s.text.slice(0,80)),el("div","m","PC가 받기를 기다려요 · "+hm(s.at)));list.appendChild(b)}
  for(const r of d.rows){const b=el("button","hp-item");b.type="button";const cur=(r.steps.find(x=>x[1]==="하는중")||[])[0]||"";
   b.appendChild(el("div","t",S.titles[r.id]?(S.titles[r.id]["제목"]||S.titles[r.id]["지시"]||r.id):"지시 "+r.id));const mm=el("div","m");mm.append(el("span","hp-st "+(STEP[r.status]||""),r.status==="도는중"?"하는 중":r.status),
-   document.createTextNode([r.kind,cur,hm(r.finished||r.created),r.from==="휴대폰"?"휴대폰에서":""].filter(Boolean).join(" · ")));b.appendChild(mm);b.onclick=()=>{S.open=r.id;S.body=null;render()};list.appendChild(b)}
+   document.createTextNode([r.kind,cur,hm(r.finished||r.created),r.from==="휴대폰"?"휴대폰에서":""].filter(Boolean).join(" · ")));b.appendChild(mm);
+  const why=(S.titles[r.id]||{})["알림"];if(why)b.appendChild(el("div","m hp-why",why));      /* 끝내지 못한 까닭 · 무엇을 기다리는지 — 목록에서 바로 보이게 */
+  b.onclick=()=>{S.open=r.id;S.body=null;render()};list.appendChild(b)}
  if(!d.rows.length&&!S.sent.length)list.appendChild(el("p","hp-muted","아직 지시가 없어요. 위에 첫 지시를 적어 보세요."))}
 async function detailView(){const m=$("#hp-main");const r=(S.data.rows||[]).find(x=>x.id===S.open);if(!r){S.open=null;return listView()}
  m.replaceChildren();const back=el("button","hp-btn","‹ 목록");back.onclick=()=>{S.open=null;render()};m.appendChild(back);
  const c=el("div","hp-card");const t=S.titles[r.id]||{};c.appendChild(el("h2","",t["제목"]||"지시 "+r.id));
  const mm=el("p","hp-muted");mm.append(el("span","hp-st "+(STEP[r.status]||""),r.status==="도는중"?"하는 중":r.status),document.createTextNode([r.kind,hm(r.created),r.company?"회사 자료 들어 있음":""].filter(Boolean).join(" · ")));c.appendChild(mm);
  if(t["지시"])c.appendChild(el("p","hp-muted","지시: “"+t["지시"]+"”"));
+ if(t["알림"])c.appendChild(el("p","hp-note warn",t["알림"]));      /* 끝내지 못한 까닭과 할 일 · 무엇을 기다리는지 */
+ if(r.status==="실패"&&t["지시"]){const again=el("button","hp-btn","이 지시를 다시 적기");again.style.marginTop="8px";
+  again.onclick=()=>{S.draft=t["지시"];S.open=null;S.body=null;render();toast(t["지시"].length>=400?"지시 칸에 다시 적었어요(앞 400자까지만) — 고친 뒤 [보내기]를 눌러 주세요":"지시 칸에 다시 적었어요 — [보내기]를 눌러 주세요")};c.appendChild(again)}
  if(r.status!=="끝"&&r.status!=="실패"){const ul=el("ul");for(const [n,s] of r.steps)ul.appendChild(el("li","",n+" — "+(s==="하는중"?"하는 중":s)));c.appendChild(ul)}
  m.appendChild(c);
  const blob=(S.data.blobs||[]).find(b=>b.kind==="결과"&&b.ref===r.id);
  if(blob){let res=S.body;if(!res){try{res=S.body=await unlock(S.me.key,S.me.device,"결과",r.id,blob.data)}catch(e){m.appendChild(el("p","hp-note warn","이 결과는 이 휴대폰의 열쇠로 풀리지 않아요. PC에서 보세요."));return}}
-  if(res["오류"])m.appendChild(el("p","hp-note warn","끝내지 못했어요 — "+res["오류"]));
+  if(res["오류"]&&!t["알림"])m.appendChild(el("p","hp-note warn","끝내지 못했어요 — "+res["오류"]));
   if(res["걸림"]||res["못함"])m.appendChild(el("p","hp-note warn",`검증: 걸린 곳 ${res["걸림"]||0} · 하지 못한 검사 ${res["못함"]||0} — 자세한 것은 PC의 검증 탭에서 보세요.`));
   for(const p of res["둔곳"]||[])m.appendChild(el("p","hp-note",`저장소에 뒀어요: ‘${p["저장소"]}’ › ${p["폴더"]} › ${p["이름"]}`));
-  const body=el("div","hp-card hp-body");mdTo(body,res["글"]);if(res["잘림"])body.appendChild(el("p","hp-muted","(길어서 여기까지만 보여요 — 전체는 PC에서)"));m.appendChild(body)}
+  if(res["글"]){const body=el("div","hp-card hp-body");mdTo(body,res["글"]);if(res["잘림"])body.appendChild(el("p","hp-muted","(길어서 여기까지만 보여요 — 전체는 PC에서)"));m.appendChild(body)}}
  else if(r.status==="끝")m.appendChild(el("p","hp-muted","결과를 가져오는 중이에요…"))}
 async function sendOrder(btn){const text=S.draft.trim();if(!text){toast("지시를 적어 주세요");return}btn.disabled=true;
  try{const id=rid();await API.inbox({id,device:S.me.device,data:await lock(S.me.key,S.me.device,"지시",id,{text,src:S.src})});
-  S.sent.unshift({id,text:text.slice(0,80),at:Date.now()/1000});localStorage.setItem("a1-보낸",JSON.stringify(S.sent.slice(0,20)));S.draft="";const ta=$("#hp-text");if(ta){ta.value="";ta.blur()}toast("보냈어요 — PC가 받으면 목록에 나타나요");await pull()}
+  S.sent.unshift({id,text:text.slice(0,80),at:Date.now()/1000});localStorage.setItem("a1-보낸",JSON.stringify(S.sent.slice(0,20)));S.draft="";const ta=$("#hp-text");if(ta){ta.value="";ta.blur()}toast(S.pcNote&&S.pcNote["급함"]?"보냈어요 — 다만 PC의 Claude 로그인이 끝나 있어, PC에서 로그인한 뒤에 처리돼요":"보냈어요 — PC가 받으면 목록에 나타나요");await pull()}
  catch(e){toast("보내지 못했어요 — "+e.message)}btn.disabled=false}
 async function pull(){if(!S.me)return;let d;try{d=await API.phone(S.me.device)}catch(e){if(e.message==="login"){S.me=null;return loginView()}return}
  S.data=d;const pc=$("#hp-pc");const on=d.pc&&d.now-d.pc<90;pc.classList.toggle("on",!!on);pc.lastChild.textContent=on?"PC 켜짐":"PC 꺼짐";
  for(const b of d.blobs)if(b.kind==="제목"){const sig=b.data.slice(-24);if(!S.titles[b.ref]||S.titles[b.ref]._s!==sig){try{const t=await unlock(S.me.key,S.me.device,"제목",b.ref,b.data);t._s=sig;S.titles[b.ref]=t}catch(e){}}}
+ const pb=d.blobs.find(b=>b.kind==="알림"&&b.ref==="PC");      /* PC가 미리 알리는 말 — 이 휴대폰의 열쇠로만 풀린다 */
+ if(!pb)S.pcNote=null;else{const sg=pb.data.slice(-24);if(!S.pcNote||S.pcNote._s!==sg){try{const n=await unlock(S.me.key,S.me.device,"알림","PC",pb.data);n._s=sg;S.pcNote=n}catch(e){S.pcNote=null}}}
  const keep=[];for(const s of S.sent){const dn=d.done[s.id];if(!dn||(dn.order&&!d.rows.some(r=>r.id===dn.order)&&d.now-s.at<120)){keep.push(s);continue}      /* PC가 받았어도 목록에 나타날 때까지는 보여 둔다 */
   if(!dn.order){const ans=d.blobs.find(b=>b.kind==="답"&&b.ref===s.id);let why=dn.why==="기기"?"PC가 이 휴대폰을 알지 못해요 — PC의 관리 › 휴대폰에서 다시 이어 주세요":String(dn.why).startsWith("못풂")?"PC가 이 지시를 풀지 못했어요 — 이 휴대폰을 끊고 다시 이어 주세요":"PC가 이 지시를 받지 않았어요";if(ans){try{why=(await unlock(S.me.key,S.me.device,"답",s.id,ans.data))["막힘"]||why}catch(e){}}toast(why)}}
  if(keep.length!==S.sent.length){S.sent=keep;localStorage.setItem("a1-보낸",JSON.stringify(keep))}
  if(S.open&&S.body)return;
- const sig=JSON.stringify([d.rows,Object.keys(S.titles).sort().map(k=>S.titles[k]._s),S.sent,S.open,d.blobs.filter(b=>b.kind==="결과").map(b=>b.ref)]);
+ const sig=JSON.stringify([d.rows,Object.keys(S.titles).sort().map(k=>S.titles[k]._s),S.sent,S.open,d.blobs.filter(b=>b.kind==="결과").map(b=>b.ref),S.pcNote&&S.pcNote._s]);
  if(sig===S.sig)return;S.sig=sig;render()}      /* 달라진 것이 있을 때만 다시 그린다 */
 function render(){if(!S.me)return;if(S.open)detailView();else listView()}
 async function start(){if(!API.tok())return loginView();if(!(window.crypto&&crypto.subtle&&window.indexedDB)){$("#hp-main").replaceChildren(el("p","hp-note warn","이 브라우저에서는 잠그고 푸는 기능을 쓸 수 없어요(https 주소로 열어 주세요)."));return}
